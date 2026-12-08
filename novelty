@@ -1,0 +1,55 @@
+# RouteRanker — Novelty Points & Implementation Audit
+
+This document lists the core novelty points specified for **RouteRanker – AI-Powered Public Transit Route Intelligence & Optimization Platform** and their implementation status in `d:\RouteRanker`.
+
+---
+
+## 1. Key Novelty Points Implemented
+
+### 1.1 Route Stop-Sequence Overlap & Redundancy Detection (`src/route_overlap.py`, Module 4)
+- **What it does:** Builds an inverted stop-to-route index across all `3,933` active bus routes to quantify shared-stop count, directional shared-stop percentage (`% Primary`, `% Partner`, `% Min`), and **Jaccard similarity** (`|A ∩ B| / |A ∪ B|`).
+- **Interactive capability:** Users can inspect overlap partners for any route, view network-wide high-overlap pairs (`>= 8` shared stops, configurable Jaccard threshold), and visualize dual-route corridors on an interactive Folium map distinguishing route-specific vs shared stops.
+- **Decision discipline:** Flags parallel corridors for schedule-offset coordination without blindly recommending route merges without ridership validation.
+
+### 1.2 Explainable `RouteRanker` Schedule Composite Score (`src/route_ranking.py`, Module 2)
+- **What it does:** Replaces opaque rankings with a transparent `0–100` schedule-intensity score combining min-max normalized indicators:
+  - Scheduled Frequency (`30%`, `log1p`-scaled)
+  - Headway Regularity (`25%`, `1 / median_headway_min`; `0` for single-trip routes)
+  - Operating Span (`20%`)
+  - Unique Stop Coverage (`15%`)
+  - Journey Duration Efficiency (`10%`, inverse penalty)
+- **Novelty value:** Explicitly flags the `868` single-trip routes where headway was median-imputed (`64.0 min`) during preprocessing instead of inflating their scores.
+
+### 1.3 Constraint-Aware Multi-Scenario Optimization Engine (`src/optimization.py`, Module 5)
+- **What it does:** Goes beyond decorative sliders by running a real scenario-evaluation engine across 6 scenarios (`Baseline`, `Conservative`, `Increased-Frequency`, `Reduced-Frequency`, `User-Defined`, and `Optimal Feasible`).
+- **Objective function:** Evaluates a transparent `0–100` proxy objective integrating schedule frequency, headway regularity, operating span, stop count, duration penalty, and **corridor overlap penalty (`-0.05 * P_overlap`)**.
+- **Operational constraints:** Enforces headway bounds (`4–180 min`), headway–span consistency, stop-delta bounds (`<= ±5`), and implied concurrent vehicle fleet jumps (`est_vehicles`).
+
+### 1.4 8-Field Evidence-Grounded Recommendation Engine (`src/recommendations.py`, Module 5)
+- **What it does:** Connects schedule indicators, optimization objective deltas, and stop-overlap findings into structured, auditable recommendations for all `3,933` routes.
+- **Required fields per route:** (1) Route ID, (2) Identified Issue, (3) Supporting Data, (4) Explanation, (5) Proposed Action, (6) Expected Effect on Proxy Objective, (7) Confidence Level (`High`, `Moderate`, `Low (Single-Trip Imputed)`), and (8) Operational Limitations.
+
+### 1.5 Local & Global SHAP Explainability on Multi-Class Transit Models (`src/explainability.py`, Modules 2 & 3)
+- **What it does:** Integrates `shap.TreeExplainer` for both **Random Forest** and **XGBoost** to produce global mean `|SHAP|` feature importance, interactive class-specific SHAP summary beeswarm plots, and per-route local SHAP feature-contribution charts explaining *why* a route receives its predicted cluster.
+
+### 1.6 Correct DBSCAN Unseen-Point Handling (`src/clustering.py`, Module 3)
+- **What it does:** Properly handles DBSCAN's lack of a native `predict()` method by implementing documented **nearest-core-point Euclidean assignment** (`assign_dbscan_nearest_core`) in standardized feature space (`distance <= eps = 1.8`, otherwise `-1` noise), alongside K-Means vs DBSCAN cross-tabulation and `36` outlier route inspection.
+
+### 1.7 Buffer-Based Stop Density & Spatial Coverage Gap Analysis (`src/coverage_analysis.py`, Module 4)
+- **What it does:** Uses local equirectangular metric projection + `scipy.spatial.cKDTree` over `6,542` stops to compute 1 km stop-density hubs, configurable access buffers (`400 m – 1000 m`, e.g., `27.1%` corridor cell coverage at `500 m`), and underserved grid zones.
+
+### 1.8 Proper Multi-Table GTFS Spatial Join & Data Quality Audit (`src/geospatial.py`, `src/data_preprocessing.py`, Modules 1 & 4)
+- **What it does:** Correctly joins `stop_times -> stops -> trips -> routes` to extract representative trip stop sequences (distinguishing straight-line stop connections from road geometries), and runs a 13-check data-quality audit catching non-bus routes (`791` metro routes), malformed `calendar.txt` entries, orphan IDs, and speed anomalies.
+
+### 1.9 Leakage-Free ML Evaluation & Target Provenance Transparency (`src/classification.py`, Module 3)
+- **What it does:** Reproduces the exact `GroupShuffleSplit(test_size=0.25, random_state=42)` (`n = 984` held-out routes) for Random Forest (`97.26%` accuracy) and XGBoost (`97.76%` accuracy via `xgboost_compat.json`), fixes the original Colab `efficiency_group` ranking bug using `cluster_profiles.csv` medians, and explicitly states that classification targets originate from K-Means clusters rather than external ridership telemetry.
+
+### 1.10 Citizen-Centric Impact & Downloadable Presentation (`RouteRanker_Presentation.pptx`)
+- **What it does:** Connects technical GTFS & ML analytics directly to citizen outcomes (reduced commuter wait times, equitable spatial access, reduced bus bunching, SDG 11/9/13 alignment) with a 20-slide deck downloadable directly from the Streamlit sidebar.
+
+---
+
+## 2. Honest Notes on Implementation Boundaries
+- **Spatial Path Geometry:** Overlap detection uses exact stop-set intersections and Jaccard similarity rather than road-polyline geometry because raw `MTC_GTFS/shapes.txt` covers only 8 shape IDs.
+- **Geospatial Engine:** Uses `scipy.spatial.cKDTree` + local metric projection rather than `GeoPandas`/`Shapely`/`PyProj` (which were absent in the Python 3.14 Windows environment), achieving fast, exact local buffer distances without extra C-extension dependencies.
+- **Static GTFS Scope:** All rankings, clusters, coverage buffers, and optimization scores are schedule-based proxies; real-world passenger demand requires AFC/AVL ridership integration.

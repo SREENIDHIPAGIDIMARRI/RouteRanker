@@ -1,0 +1,45 @@
+{
+  "features": [
+    "trip_count",
+    "median_trip_duration_min",
+    "median_trip_distance_km",
+    "unique_stops",
+    "stop_density_per_km",
+    "scheduled_speed_kmh",
+    "operating_span_hours",
+    "peak_departure_share",
+    "median_headway_min"
+  ],
+  "class_encoding": {
+    "0": 0,
+    "1": 1,
+    "2": 2
+  },
+  "classes": [
+    0,
+    1,
+    2
+  ],
+  "accuracy": 0.9776422764227642,
+  "weighted_precision": 0.9776792969713464,
+  "weighted_recall": 0.9776422764227642,
+  "weighted_f1": 0.9776509363821888,
+  "confusion_matrix": [
+    [
+      410,
+      7,
+      2
+    ],
+    [
+      11,
+      483,
+      0
+    ],
+    [
+      1,
+      1,
+      69
+    ]
+  ],
+  "note": "Deterministic XGBoost JSON compatibility artifact using exact Colab GroupShuffleSplit(test_size=0.25, random_state=42) and hyperparameters."
+}
