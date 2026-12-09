@@ -186,9 +186,6 @@ with tab_db:
             f"(nearest core distance: `{dists[0]:.3f}`, threshold `eps = {db_info['eps']}`)."
         )
 
-# =====================================================================
-# TAB 3: CLASSIFICATION (RF vs XGBoost)
-# =====================================================================
 with tab_clf:
     if not clf_eval or clf_eval["comparison_df"].empty:
         st.warning("Classification evaluation unavailable.")
