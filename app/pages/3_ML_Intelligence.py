@@ -1,16 +1,11 @@
-"""Module 3: Machine Learning Intelligence — Clustering, Classification, and SHAP."""
-
 from __future__ import annotations
-
 import sys
 from pathlib import Path
-
 ROOT = Path(__file__).resolve().parents[2]
 APP_DIR = ROOT / "app"
 for p in (str(ROOT), str(APP_DIR)):
     if p not in sys.path:
         sys.path.insert(0, p)
-
 import numpy as np
 import pandas as pd
 import plotly.express as px
